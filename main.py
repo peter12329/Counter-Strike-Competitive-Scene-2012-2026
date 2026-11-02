@@ -42,7 +42,7 @@ def main():
         KMeans(
             n_clusters=4,
             random_state=42,
-            n_init=10
+            n_init=50
         )
     )
 
@@ -56,6 +56,30 @@ def main():
     # CLUSTER ANALYSIS
     # ================
 
+        # Separate primary and secondary roles
+    player_stats[["main_role", "secondary_role"]] = (
+        player_stats["primary_role"].str.split("/", n=1, expand=True)
+    )
+
+    player_stats["secondary_role"] = (
+        player_stats["secondary_role"].fillna("None")
+    )
+
+    # Primary role distribution
+    primary_pct = pd.crosstab(
+        player_stats["cluster"],
+        player_stats["main_role"],
+        normalize="index"
+    ) * 100
+
+    # Secondary role distribution
+    secondary_pct = pd.crosstab(
+        player_stats["cluster"],
+        player_stats["secondary_role"],
+        normalize="index"
+    ) * 100
+
+
     #finding cluster labels
     ct = pd.crosstab(player_stats["cluster"],player_stats["primary_role"])
     ct_pct = ct.div(ct.sum(axis=1), axis=0) * 100
@@ -67,59 +91,69 @@ def main():
     for k in k_range:
         kmeans = KMeans(
             n_clusters=k,
-            random_state=42,
+           random_state=42,
             n_init=10
         )
 
         kmeans.fit(X_scaled)
         inertias.append(kmeans.inertia_)
 
+    cluster_descriptions = {
+        0: "Moderate AWPer Profile",
+        1: "High-Performance AWPer Profile",
+        2: "High-Headshot Rifler Profile",
+        3: "Mixed Rifler-IGL Profile"
+    }
         
     # ================
     # PRINT VALUES
     # ================
 
-    print(player_stats.groupby("cluster")
-          [["peak_hltv_rating","career_kd_ratio","career_headshot_pct"]].mean())
+    print("\nCluster Performance Averages:")
+    print(player_stats.groupby("cluster")[features].mean().round(3))
+
+    print("Primary Role Distribution:")
+    print(primary_pct.round(2))
+    print()
+
+    print("Secondary Role Distribution:")
+    print(secondary_pct.round(2))
     print()
 
     print("Cluster Role Distribution:")
-    print(ct_pct)
+    print(ct_pct.round(3))
     print()
-    
-    #cluster
-    cluster_labels = {
-        0: "Rifler-dominant",
-        1: "AWPer-dominant",
-        2: "Mixed",
-        3: "Mixed"
-    }
-    
-    print("Cluster Labels:")
-    for cluster, label in cluster_labels.items():
-        print(f"Cluster {cluster}: {label}")
-
-    print()
+  
+    print("\nCluster sizes:", player_stats["cluster"].value_counts().sort_index().to_dict())
+    print("Silhouette:", round(silhouette_score(X_scaled, player_stats["cluster"]), 3))
     print("Inertia:", round(pipeline.named_steps["kmeans"].inertia_, 2))
+
+    print("\nCluster Descriptions:")
+    for cluster, description in cluster_descriptions.items():
+        print(f"Cluster {cluster}: {description}")
     print()
+    print("\nFeature Correlation Matrix:")
+    print(player_stats[features].corr().round(3))
+
+
 
     # ================
     # VISUALS
     # ================
 
-    plot_dendrogram(X_scaled, player_stats)
+    # plot_dendrogram(X_scaled, player_stats)
 
-    plot_elbow(k_range, inertias)
+    # plot_elbow(k_range, inertias)
 
-    plot_tsne(X_scaled, player_stats)
+    # plot_tsne(X_scaled, player_stats)
 
-    plot_pca_variance(X_scaled)
+    # plot_pca_variance(X_scaled)
 
-    plot_pca_clusters(X_scaled, player_stats)
+    # plot_pca_clusters(X_scaled, player_stats)
 
-    plot_cluster_scatter(player_stats)
+    # plot_cluster_scatter(player_stats)
 
-    plot_svd(X_scaled, player_stats)
+    # plot_svd(X_scaled, player_stats) 
 
 if __name__ == "__main__":
     main()
