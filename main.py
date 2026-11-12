@@ -40,7 +40,7 @@ def main():
     pipeline = make_pipeline(
         StandardScaler(),
         KMeans(
-            n_clusters=4,
+            n_clusters=5,
             random_state=42,
             n_init=50
         )
@@ -50,7 +50,7 @@ def main():
     player_stats["cluster"] = pipeline.fit_predict(player_stats[features])
 
     #X scaled
-    X_scaled = pipeline.named_steps["standardscaler"].transform(player_stats[features])
+    X_scaled = pipeline[:-1].transform(player_stats[features])
 
     # ================
     # CLUSTER ANALYSIS
@@ -83,26 +83,32 @@ def main():
     #finding cluster labels
     ct = pd.crosstab(player_stats["cluster"],player_stats["primary_role"])
     ct_pct = ct.div(ct.sum(axis=1), axis=0) * 100
-
-    # Elbow Method
+    
     k_range = range(2, 11)
+
     inertias = []
+    silhouette_scores = []
 
     for k in k_range:
-        kmeans = KMeans(
-            n_clusters=k,
-           random_state=42,
-            n_init=10
-        )
-
-        kmeans.fit(X_scaled)
+        kmeans = KMeans(n_clusters=k,random_state=42,n_init=10)
+        
+        labels = kmeans.fit_predict(X_scaled)
         inertias.append(kmeans.inertia_)
+        silhouette_scores.append(silhouette_score(X_scaled, labels))
+
+    best_k = k_range[silhouette_scores.index(max(silhouette_scores))]
+
+    print("Silhouette scores:", silhouette_scores)
+    print("Best K:", best_k)
+    print("Best Silhouette:", max(silhouette_scores))
+
 
     cluster_descriptions = {
-        0: "Moderate AWPer Profile",
-        1: "High-Performance AWPer Profile",
-        2: "High-Headshot Rifler Profile",
-        3: "Mixed Rifler-IGL Profile"
+        0: "Rifler-Dominant Profile",
+        1: "IGL/Rifler-Dominant Profile",
+        2: "High-Performance Hybrid Profile",
+        3: "AWPer-Dominant Profile",
+        4: "AWPer/IGL Hybrid Profile"
     }
         
     # ================
